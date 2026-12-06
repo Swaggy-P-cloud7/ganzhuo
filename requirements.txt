@@ -1,0 +1,23 @@
+# 花卉分类项目依赖（pip 方式，推荐）
+#
+# 注意：PyTorch 请先按官网选择与你平台匹配的安装命令安装：
+#   https://pytorch.org/get-started/locally/
+# 例如（CPU）：
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# 例如（CUDA 11.8）：
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+#
+# 安装其余依赖：
+#   pip install -r requirements.txt
+
+torch>=2.0
+torchvision>=0.15
+numpy>=1.24
+pandas>=2.0
+matplotlib>=3.7
+pillow>=9.5
+scikit-learn>=1.3
+tqdm>=4.65
+
+# 可选：用 kagglehub 自动下载花卉数据集（也可手动下载后跳过）
+kagglehub>=0.3

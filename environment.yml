@@ -1,0 +1,30 @@
+# 花卉分类项目依赖（conda 方式）
+#
+# 创建环境：
+#   conda env create -f environment.yml
+#   conda activate flower-classification
+#
+# 说明：
+#   - 下方默认安装 CPU 版 PyTorch。
+#   - 若有 NVIDIA GPU，请删除 `cpuonly` 一行，并按官网安装对应 CUDA 版本的
+#     pytorch / torchvision：https://pytorch.org/get-started/locally/
+
+name: flower-classification
+channels:
+  - pytorch
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pytorch
+  - torchvision
+  - cpuonly
+  - numpy
+  - pandas
+  - matplotlib
+  - pillow
+  - scikit-learn
+  - tqdm
+  - pip:
+      - kagglehub

@@ -1,0 +1,43 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.ipynb_checkpoints/
+
+# ===== 虚拟环境 =====
+.venv/
+venv/
+env/
+ENV/
+conda-meta/
+
+# ===== 数据（体积大，不入库）=====
+data/raw/
+data/flowers/
+data/.kagglehub-cache/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# ===== 运行产物（不入库）=====
+outputs/
+runs/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+
+# ===== 报告与临时文件 =====
+reports/figures/
+*.log
+.DS_Store
+Thumbs.db
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.swp
