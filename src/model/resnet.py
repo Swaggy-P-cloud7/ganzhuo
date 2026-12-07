@@ -12,8 +12,14 @@
 
 from typing import List, Optional, Type, Union
 
+import os
+from pathlib import Path
+
 import torch
 import torch.nn as nn
+
+# torch 预训练权重的缓存目录放到项目内部，避免用户目录 .cache 无写权限导致下载失败
+os.environ.setdefault("TORCH_HOME", str(Path(__file__).resolve().parents[2] / ".torch-cache"))
 
 
 def conv3x3(in_planes: int, out_planes: int, stride: int = 1) -> nn.Conv2d:

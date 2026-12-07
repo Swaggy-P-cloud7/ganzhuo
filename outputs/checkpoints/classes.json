@@ -1,0 +1,11 @@
+{
+  "classes": [
+    "daisy",
+    "dandelion",
+    "rose",
+    "sunflower",
+    "tulip"
+  ],
+  "model": "resnet18",
+  "image_size": 256
+}

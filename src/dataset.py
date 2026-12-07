@@ -4,6 +4,7 @@ from typing import Tuple
 
 from torch.utils.data import DataLoader, Dataset
 from torchvision import datasets, transforms
+from torchvision.transforms import InterpolationMode
 
 # ImageNet 统计量：预训练权重要求，也是常规归一化选择
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
@@ -11,9 +12,13 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 def get_train_transform(image_size: int = 224) -> transforms.Compose:
-    """训练集数据增强：随机裁剪/翻转/旋转/颜色抖动，增强泛化能力。"""
+    """训练集数据增强：随机裁剪/翻转/旋转/颜色抖动，增强泛化能力。
+
+    使用 BICUBIC 插值并适度放宽裁剪范围（scale 0.75~1.0），保留更多花朵细节。
+    """
     return transforms.Compose([
-        transforms.RandomResizedCrop(image_size, scale=(0.7, 1.0)),
+        transforms.RandomResizedCrop(image_size, scale=(0.75, 1.0),
+                                     interpolation=InterpolationMode.BICUBIC),
         transforms.RandomHorizontalFlip(),
         transforms.RandomRotation(degrees=20),
         transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),
@@ -23,9 +28,13 @@ def get_train_transform(image_size: int = 224) -> transforms.Compose:
 
 
 def get_eval_transform(image_size: int = 224) -> transforms.Compose:
-    """验证/测试集：仅缩放 + 归一化，不做随机增强。"""
+    """验证/测试集：按短边等比缩放 + 中心裁剪 + 归一化（不做随机增强）。
+
+    BICUBIC 插值 + 等比缩放保留更多清晰度；中心裁剪避免拉伸变形。
+    """
     return transforms.Compose([
-        transforms.Resize((image_size, image_size)),
+        transforms.Resize(image_size, interpolation=InterpolationMode.BICUBIC),
+        transforms.CenterCrop(image_size),
         transforms.ToTensor(),
         transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
     ])

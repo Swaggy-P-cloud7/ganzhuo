@@ -168,9 +168,10 @@ def main():
                         choices=["resnet18", "resnet34", "resnet50"])
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--lr", type=float, default=0.01)
+    parser.add_argument("--lr", type=float, default=None,
+                        help="学习率；留空时：迁移学习用 0.001，从零训练用 0.01")
     parser.add_argument("--weight-decay", type=float, default=1e-4)
-    parser.add_argument("--image-size", type=int, default=224)
+    parser.add_argument("--image-size", type=int, default=256)
     parser.add_argument("--num-workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="auto",
@@ -180,6 +181,8 @@ def main():
                         help="加载 ImageNet 预训练权重（迁移学习，可选）")
     parser.add_argument("--resume", type=str, default=None,
                         help="从指定 checkpoint 恢复训练（如 outputs/checkpoints/last.pth）")
+    parser.add_argument("--init-weights", type=str, default=None,
+                        help="从指定 checkpoint 加载模型权重后开始新一轮训练（继续训练/微调）")
     args = parser.parse_args()
 
     set_seed(args.seed)
@@ -206,8 +209,18 @@ def main():
     model = build_model(args.model, num_classes=num_classes, pretrained=args.pretrained)
     model = model.to(device)
 
+    # 可选：从已有 checkpoint 加载权重，开始新一轮训练（常用于继续训练/微调）
+    if args.init_weights:
+        ckpt = torch.load(args.init_weights, map_location="cpu")
+        model.load_state_dict(ckpt["model_state_dict"])
+        print(f"从 {args.init_weights} 加载权重，开始新一轮训练（继续训练/微调）")
+
+    # 学习率：迁移学习用较小学习率，避免破坏预训练特征；从零训练用常规学习率
+    lr = args.lr if args.lr is not None else (0.001 if args.pretrained else 0.01)
+    print(f"学习率: {lr}（{'迁移学习/微调' if args.pretrained else '从零训练'}）")
+
     criterion = nn.CrossEntropyLoss()
-    optimizer = torch.optim.SGD(model.parameters(), lr=args.lr,
+    optimizer = torch.optim.SGD(model.parameters(), lr=lr,
                                 momentum=0.9, weight_decay=args.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
 

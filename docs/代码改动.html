@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>花卉分类 · 代码改动清单（标红）</title>
+<style>
+  body { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #222; line-height: 1.65; }
+  h1 { border-bottom: 3px solid #e53e3e; padding-bottom: 10px; }
+  h2 { margin-top: 36px; color: #1a5fb4; border-left: 5px solid #1a5fb4; padding-left: 10px; }
+  h3 { margin: 18px 0 6px; font-size: 15px; color: #333; }
+  .legend { background: #f6f8fa; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin: 16px 0; }
+  .legend .chg { background: #ffd6d6; padding: 1px 6px; border-radius: 3px; }
+  pre { background: #fafbfc; border: 1px solid #e1e4e8; border-radius: 8px; padding: 14px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.55; }
+  .line { display: block; white-space: pre; }
+  .chg { background: #ffd6d6; display: block; white-space: pre; }
+  .before-after { font-size: 13px; color: #555; margin: 6px 0 10px; }
+  code { background: #eef1f3; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+<h1>花卉分类 · 代码改动清单（红底 = 改动处）</h1>
+
+<div class="legend">
+  <b>图例：</b> <span class="chg">红色背景</span> = 这次新写 / 修改的代码行；其余为上下文，方便定位。<br>
+  共改动 3 个文件：<code>src/dataset.py</code>、<code>src/train.py</code>、<code>src/model/resnet.py</code>。
+</div>
+
+<!-- ===================== dataset.py ===================== -->
+<h2>1. src/dataset.py — 图片清晰度与尺寸</h2>
+<div class="before-after">
+  改动要点：① 引入 <code>InterpolationMode</code>；② 训练裁剪改用 BICUBIC 高质量插值、裁剪范围放宽到 0.75~1.0；
+  ③ 验证/测试改为「等比缩放 + 中心裁剪」，不再直接拉成正方形（避免变形、保留清晰度）。
+</div>
+
+<h3>① 新增导入</h3>
+<pre>
+<span class="line">from torch.utils.data import DataLoader, Dataset</span>
+<span class="line">from torchvision import datasets, transforms</span>
+<span class="chg">from torchvision.transforms import InterpolationMode</span>
+</pre>
+
+<h3>② 训练集 transform（BICUBIC + 更少裁剪）</h3>
+<pre>
+<span class="line">def get_train_transform(image_size: int = 224) -> transforms.Compose:</span>
+<span class="line">    """训练集数据增强：随机裁剪/翻转/旋转/颜色抖动，增强泛化能力。</span>
+<span class="line"> </span>
+<span class="chg">    使用 BICUBIC 插值并适度放宽裁剪范围（scale 0.75~1.0），保留更多花朵细节。</span>
+<span class="line">    """</span>
+<span class="line">    return transforms.Compose([</span>
+<span class="chg">        transforms.RandomResizedCrop(image_size, scale=(0.75, 1.0),</span>
+<span class="chg">                                     interpolation=InterpolationMode.BICUBIC),</span>
+<span class="line">        transforms.RandomHorizontalFlip(),</span>
+<span class="line">        transforms.RandomRotation(degrees=20),</span>
+<span class="line">        transforms.ColorJitter(brightness=0.2, contrast=0.2, saturation=0.2, hue=0.1),</span>
+<span class="line">        transforms.ToTensor(),</span>
+<span class="line">        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),</span>
+<span class="line">    ])</span>
+</pre>
+
+<h3>③ 验证 / 测试 transform（等比缩放 + 中心裁剪）</h3>
+<pre>
+<span class="line">def get_eval_transform(image_size: int = 224) -> transforms.Compose:</span>
+<span class="line">    """验证/测试集：按短边等比缩放 + 中心裁剪 + 归一化（不做随机增强）。</span>
+<span class="line"> </span>
+<span class="chg">    BICUBIC 插值 + 等比缩放保留更多清晰度；中心裁剪避免拉伸变形。</span>
+<span class="line">    """</span>
+<span class="line">    return transforms.Compose([</span>
+<span class="chg">        transforms.Resize(image_size, interpolation=InterpolationMode.BICUBIC),</span>
+<span class="chg">        transforms.CenterCrop(image_size),</span>
+<span class="line">        transforms.ToTensor(),</span>
+<span class="line">        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),</span>
+<span class="line">    ])</span>
+</pre>
+
+<!-- ===================== train.py ===================== -->
+<h2>2. src/train.py — 迁移学习 / 续训</h2>
+<div class="before-after">
+  改动要点：① 默认输入尺寸 224 → <b>256</b>；② <code>--lr</code> 改为自动判断（迁移学习 0.001 / 从零训练 0.01）；
+  ③ 新增 <code>--init-weights</code>，可从已有模型权重继续训练。
+</div>
+
+<h3>① 命令行参数</h3>
+<pre>
+<span class="line">    parser.add_argument("--epochs", type=int, default=30)</span>
+<span class="line">    parser.add_argument("--batch-size", type=int, default=32)</span>
+<span class="chg">    parser.add_argument("--lr", type=float, default=None,</span>
+<span class="chg">                        help="学习率；留空时：迁移学习用 0.001，从零训练用 0.01")</span>
+<span class="line">    parser.add_argument("--weight-decay", type=float, default=1e-4)</span>
+<span class="chg">    parser.add_argument("--image-size", type=int, default=256)</span>
+<span class="line">    ...</span>
+<span class="chg">    parser.add_argument("--init-weights", type=str, default=None,</span>
+<span class="chg">                        help="从指定 checkpoint 加载模型权重后开始新一轮训练（继续训练/微调）")</span>
+</pre>
+
+<h3>② 从已有权重续训 + 学习率自动判断</h3>
+<pre>
+<span class="line">    # 模型 / 损失 / 优化器 / 调度器</span>
+<span class="line">    model = build_model(args.model, num_classes=num_classes, pretrained=args.pretrained)</span>
+<span class="line">    model = model.to(device)</span>
+<span class="line"> </span>
+<span class="chg">    # 可选：从已有 checkpoint 加载权重，开始新一轮训练（常用于继续训练/微调）</span>
+<span class="chg">    if args.init_weights:</span>
+<span class="chg">        ckpt = torch.load(args.init_weights, map_location="cpu")</span>
+<span class="chg">        model.load_state_dict(ckpt["model_state_dict"])</span>
+<span class="chg">        print(f"从 {args.init_weights} 加载权重，开始新一轮训练（继续训练/微调）")</span>
+<span class="line"> </span>
+<span class="chg">    # 学习率：迁移学习用较小学习率，避免破坏预训练特征；从零训练用常规学习率</span>
+<span class="chg">    lr = args.lr if args.lr is not None else (0.001 if args.pretrained else 0.01)</span>
+<span class="chg">    print(f"学习率: {lr}（{'迁移学习/微调' if args.pretrained else '从零训练'}）")</span>
+<span class="line"> </span>
+<span class="line">    criterion = nn.CrossEntropyLoss()</span>
+<span class="chg">    optimizer = torch.optim.SGD(model.parameters(), lr=lr,</span>
+<span class="chg">                                momentum=0.9, weight_decay=args.weight_decay)</span>
+<span class="line">    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)</span>
+</pre>
+
+<!-- ===================== resnet.py ===================== -->
+<h2>3. src/model/resnet.py — 预训练权重缓存</h2>
+<div class="before-after">
+  改动要点：把 torch 下载 ImageNet 预训练权重的缓存目录，从 <code>~/.cache/torch</code>（无写权限）改到项目内部
+  <code>.torch-cache</code>，解决下载被拒的问题。
+</div>
+<pre>
+<span class="line">from typing import List, Optional, Type, Union</span>
+<span class="line"> </span>
+<span class="chg">import os</span>
+<span class="chg">from pathlib import Path</span>
+<span class="line"> </span>
+<span class="line">import torch</span>
+<span class="line">import torch.nn as nn</span>
+<span class="line"> </span>
+<span class="chg"># torch 预训练权重的缓存目录放到项目内部，避免用户目录 .cache 无写权限导致下载失败</span>
+<span class="chg">os.environ.setdefault("TORCH_HOME", str(Path(__file__).resolve().parents[2] / ".torch-cache"))</span>
+</pre>
+
+<p style="margin-top:40px; color:#666; font-size:13px;">
+  说明：红色背景行就是本次改动内容；其余为上下文，方便定位。若在 VSCode 中查看，用浏览器打开本文件即可看到红底高亮。
+</p>
+
+</body>
+</html>

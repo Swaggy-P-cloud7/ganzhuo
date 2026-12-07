@@ -18,6 +18,7 @@ conda-meta/
 data/raw/
 data/flowers/
 data/.kagglehub-cache/
+.torch-cache/
 *.zip
 *.tar
 *.tar.gz
