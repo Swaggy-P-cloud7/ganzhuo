@@ -1,0 +1,13 @@
+测试集准确率: 89.30%
+
+              precision    recall  f1-score   support
+
+       daisy      0.878     0.947     0.911        76
+   dandelion      0.941     0.914     0.928       105
+        rose      0.853     0.821     0.837        78
+   sunflower      0.944     0.918     0.931        73
+       tulip      0.850     0.867     0.859        98
+
+    accuracy                          0.893       430
+   macro avg      0.893     0.893     0.893       430
+weighted avg      0.894     0.893     0.893       430
